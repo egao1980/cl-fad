@@ -106,6 +106,7 @@ and CCL."
   (let ((wildcard (directory-wildcard dirname)))
     #+:abcl (system::list-directory dirname)
     #+:sbcl (directory wildcard :resolve-symlinks follow-symlinks)
+    #+:miser (directory wildcard)
     #+(or :cmu :scl) (directory wildcard)
     #+:lispworks (directory wildcard :link-transparency follow-symlinks)
     #+(or :openmcl :digitool) (directory wildcard :directories t :follow-links follow-symlinks)
@@ -114,7 +115,7 @@ and CCL."
                     (directory (clisp-subdirectories-wildcard wildcard)))
     #+:cormanlisp (nconc (directory wildcard)
                          (cl::directory-subdirs dirname)))
-  #-(or :sbcl :cmu :scl :lispworks :openmcl :allegro :clisp :cormanlisp :ecl :abcl :digitool :clasp)
+  #-(or :sbcl :cmu :scl :lispworks :openmcl :allegro :clisp :cormanlisp :ecl :abcl :digitool :clasp :miser)
   (error "LIST-DIRECTORY not implemented"))
 
 (defun pathname-as-file (pathspec)
@@ -136,7 +137,7 @@ and CCL."
 exists and returns its truename if this is the case, NIL otherwise.
 The truename is returned in `canonical' form, i.e. the truename of a
 directory is returned as if by PATHNAME-AS-DIRECTORY."
-  #+(or :sbcl :lispworks :openmcl :ecl :digitool clasp) (probe-file pathspec)
+  #+(or :sbcl :lispworks :openmcl :ecl :digitool clasp :miser) (probe-file pathspec)
   #+:allegro (or (excl:probe-directory (pathname-as-directory pathspec))
                  (probe-file pathspec))
   #+(or :cmu :scl :abcl) (or (probe-file (pathname-as-directory pathspec))
@@ -150,7 +151,7 @@ directory is returned as if by PATHNAME-AS-DIRECTORY."
                      (truename directory-form))))
                (ignore-errors
                  (probe-file (pathname-as-file pathspec))))
-  #-(or :sbcl :cmu :scl :lispworks :openmcl :allegro :clisp :cormanlisp :ecl :abcl :digitool :clasp)
+  #-(or :sbcl :cmu :scl :lispworks :openmcl :allegro :clisp :cormanlisp :ecl :abcl :digitool :clasp :miser)
   (error "FILE-EXISTS-P not implemented"))
 
 (defun directory-exists-p (pathspec)
@@ -284,6 +285,13 @@ might be removed instead!  This is currently fixed for SBCL and CCL."
         (:error  (error "~S is not a directory" dirname))
         (:ignore nil)))
 
+  #+:miser
+  (if (directory-exists-p dirname)
+      (miser-sys:delete-directory dirname :recursive t)
+      (ecase if-does-not-exist
+        (:error  (error "~S is not a directory" dirname))
+        (:ignore nil)))
+
   #+:ccl-has-delete-directory
   (if (directory-exists-p dirname)
       (ccl:delete-directory dirname)
@@ -291,7 +299,7 @@ might be removed instead!  This is currently fixed for SBCL and CCL."
         (:error  (error "~S is not a directory" dirname))
         (:ignore nil)))
 
-  #-(or :allegro :sbcl :ccl-has-delete-directory)
+  #-(or :allegro :sbcl :ccl-has-delete-directory :miser)
   (walk-directory dirname
                   (lambda (file)
                     (cond ((directory-pathname-p file)
